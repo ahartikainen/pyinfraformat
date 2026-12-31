@@ -13,6 +13,7 @@ from pyinfraformat import (
     from_gtk_wfs,
     from_infraformat,
 )
+from pyinfraformat.core.io import parse_hole
 
 from .helpers import ping_gtk
 
@@ -76,6 +77,23 @@ def test_reading_good_bytesio(errors):
 
         assert isinstance(holes, Holes)
         assert isinstance(holes.holes, list)
+
+
+@pytest.mark.parametrize("marker", ["VH", "  VH  ", "vh"])
+def test_water_level_marker(marker):
+    lines = ["TT PA - 1", "1.50 2 1 Sa", marker, "2.10 100 1 Hk"]
+    hole, errors = parse_hole(enumerate(lines))
+    assert not errors
+    assert hole.get_comments_list() == [("VH", {"linenumber": 2})]
+    assert [row["Depth (m)"] for row in hole.get_data_list()] == [1.5, 2.1]
+
+
+def test_water_level_extra_value():
+    data = "TT PA - 1\n1.50 2 1 Sa\nVH 1.50\n-1 KL\n"
+    hole = from_infraformat(StringIO(data))[0]
+    assert hole.illegals[0]["line_highlighted"] == "VH **1.50**"
+    with pytest.raises(ValueError, match="Illegal/Il-defined hole"):
+        from_infraformat(StringIO(data), errors="raise")
 
 
 def test_reading_bad():

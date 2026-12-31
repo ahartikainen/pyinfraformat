@@ -749,8 +749,10 @@ def dictify_line(line, head=None, restrict_fields=True, force=False):
         msg = f"Head '{head}' not recognized"
         raise ValueError(msg)
 
-    maxsplit = len(dtypes)
-    if head.upper() == line.split()[0].strip().upper():
+    has_head = line.split(maxsplit=1)[0].upper() == head
+    # Keep a fieldless marker (VH) separate from any unexpected value.
+    maxsplit = max(1, len(dtypes))
+    if has_head:
         maxsplit += 1
     line_splitted = split_with_whitespace(line, maxsplit=maxsplit if restrict_fields else None)
     count = 0
@@ -758,10 +760,10 @@ def dictify_line(line, head=None, restrict_fields=True, force=False):
     line_errors = []
 
     items = [item for item in enumerate(line_splitted) if item[1] and not str.isspace(item[1])]
-    if items[0][1] == head:
+    if has_head:
         items = items[1:]
     for index, value in items:
-        if count >= len(names):
+        if count >= len(dtypes):
             line_errors.append(("Line has too many values", index))
         else:
             key = names[count]
